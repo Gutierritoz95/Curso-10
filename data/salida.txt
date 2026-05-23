@@ -1,0 +1,10 @@
+N087545 | Irma Guardado Segura | 1 | VentajasDelAprendizaje | ventajasAprender | mov | 3 |
+N087545 | Irma Guardado Segura | 1 | Titulo1 | Video1 | mov | 3 |
+N12345 | Usuario Prueba | 1 | TituloA | VideoA | mov | 3 |
+1 | Daniel Alejandro Gutierrez Loza | 4 | video1 | video1 | wqeq | 3 | video2 | video2 | ffsom | 2 | video3 | video3 | vosdm | 3 | video4 | video4 | dmaos | 2 |
+1 | Daniel Alejandro Gutierrez Loza | 4 | video1 | video1 | wqeq | 3 | video2 | video2 | ffsom | 2 | video3 | video3 | vosdm | 3 | video4 | video4 | dmaos | 2 |
+1 | Daniel Alejandro Gutierrez Loza | 4 | video1 | video1 | wqeq | 3 | video2 | video2 | ffsom | 2 | video3 | video3 | vosdm | 3 | video4 | video4 | dmaos | 2 |
+1 | Daniel Alejandro Gutierrez Loza | 4 | video1 | video1 | wqeq | 3 | video2 | video2 | ffsom | 2 | video3 | video3 | vosdm | 3 | video4 | video4 | dmaos | 2 |
+1 | Daniel Alejandro Gutierrez Loza | 4 | video1 | video1 | wqeq | 3 | video2 | video2 | ffsom | 2 | video3 | video3 | vosdm | 3 | video4 | video4 | dmaos | 2 |
+1 | Daniel Alejandro Gutierrez Loza | 1 | video 1 | video 1 | wqeq | 3 |
+1 | Daniel Alejandro Gutierrez Loza | 3 | video1 | video1 | wqeq | 3 | video2 | video2 | ffsom | 2 | video3 | video3 | vosdm | 3 |

@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    {% load static %}
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pro-Gol watch | Carga de videos</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&family=Orbitron:wght@500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+    <link rel="stylesheet" href="{% static 'stage4.css' %}?v=20260523-2">
+</head>
+<body>
+    <main class="layout container py-4">
+        <section class="stage-shell mx-auto">
+            <header class="brand-header mb-4">
+                <img class="brand-logo" src="{% static 'SkillingCenter_Logotipo_01.webp' %}" alt="Logo Pro-Gol watch">
+                <div class="brand-text">
+                    <h1 class="display-title mb-1">Pro-Gol watch</h1>
+                </div>
+            </header>
+
+            {% if mensaje %}
+            <div class="alert alert-ok" role="alert">{{ mensaje }}</div>
+            {% endif %}
+
+            {% if errores %}
+            <div class="alert alert-error" role="alert">
+                <strong>Se encontraron errores:</strong>
+                <div>
+                    {% for error in errores %}
+                    <p>- {{ error }}</p>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+
+            <form id="video-form" method="post" novalidate>
+                {% csrf_token %}
+
+                <div class="row g-3">
+                    <label class="col-12 col-lg-4 field-wrap">
+                        Numero de nomina
+                        <input id="id_nomina" name="id_nomina" maxlength="10" required class="form-control stage-input">
+                        <small class="field-error" id="error_nomina"></small>
+                    </label>
+
+                    <label class="col-12 col-lg-4 field-wrap">
+                        Nombre completo
+                        <input id="nombre" name="nombre" maxlength="50" required class="form-control stage-input">
+                        <small class="field-error" id="error_nombre"></small>
+                    </label>
+
+                    <label class="col-12 col-lg-4 field-wrap">
+                        Cantidad de videos a subir
+                        <input id="cantidad_videos" name="cantidad_videos" type="number" min="1" required class="form-control stage-input">
+                        <small class="field-error" id="error_cantidad"></small>
+                    </label>
+                </div>
+
+                <section class="videos" id="videos-container"></section>
+
+                <div class="actions d-flex flex-wrap gap-2 mt-4">
+                    <button type="button" id="btn-generar" class="btn btn-accent">Capturar informacion</button>
+                    <button type="submit" id="btn-guardar" class="btn btn-accent-alt d-none" disabled>Guardar</button>
+                    <button type="submit" id="btn-consultar" name="accion" value="consultar" formnovalidate class="btn btn-accent-outline ms-auto">Consultar</button>
+                </div>
+            </form>
+
+            {% if listado %}
+            <section class="result-list mt-4">
+                <div class="list-header">
+                    <h2 class="list-title">Listado de datos guardados</h2>
+                    <a href="{% url 'stage4-form' %}" class="btn btn-close-list">Cerrar consulta</a>
+                </div>
+                <div class="table-wrap">
+                    <table class="table table-dark table-striped table-hover align-middle mb-0 stage-table">
+                        <thead>
+                            <tr>
+                                <th>Nómina</th>
+                                <th>Usuario</th>
+                                <th>Título</th>
+                                <th>Nombre del video</th>
+                                <th>Extensión</th>
+                                <th>Tamaño (MB)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for fila in listado %}
+                            <tr>
+                                <td>{{ fila.nomina }}</td>
+                                <td>{{ fila.nombre_usuario }}</td>
+                                <td>{{ fila.titulo }}</td>
+                                <td>{{ fila.nombre_video }}</td>
+                                <td>{{ fila.extension }}</td>
+                                <td>{{ fila.tamano }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+            {% endif %}
+        </section>
+    </main>
+
+    <script>
+        const nominaInput = document.getElementById('id_nomina');
+        const nombreInput = document.getElementById('nombre');
+        const cantidadInput = document.getElementById('cantidad_videos');
+        const videosContainer = document.getElementById('videos-container');
+        const btnGenerar = document.getElementById('btn-generar');
+        const btnGuardar = document.getElementById('btn-guardar');
+        const form = document.getElementById('video-form');
+
+        const msg = {
+            nomina: 'Nomina en formato incorrecto. Debe capturar solo numeros y letras.',
+            nombre: 'Nombre de usuario en formato incorrecto. Debe capturar solo letras.',
+            cantidad: 'Cantidad de videos en formato incorrecto. Debe capturar solo numeros.',
+            titulo: 'Titulo del video en formato incorrecto. Debe capturar solo numeros y letras.',
+            nombreVideo: 'Nombre del video en formato incorrecto. Debe capturar solo numeros y letras.',
+            extension: 'Extension del video en formato incorrecto. Debe capturar solo numeros y letras.',
+            tamanoNum: 'Tamano del video en formato incorrecto. Debe capturar solo numeros',
+            tamanoRango: 'El archivo no debe pesar mas de 3 MB'
+        };
+
+        const regexAlphaNum = /^[A-Za-z0-9]+$/;
+        const regexAlphaNumSpaces = /^(?=.*[A-Za-z0-9])[A-Za-z0-9 ]+$/;
+        const regexAlpha = /^[A-Za-zÁÉÍÓÚáéíóúÑñ ]+$/;
+
+        function setError(id, text) {
+            document.getElementById(id).textContent = text;
+        }
+
+        function setGuardarVisible(visible) {
+            if (visible) {
+                btnGuardar.classList.remove('d-none');
+            } else {
+                btnGuardar.classList.add('d-none');
+            }
+        }
+
+        function validateMainFields() {
+            const nominaOk = regexAlphaNum.test(nominaInput.value.trim());
+            const nombreOk = regexAlpha.test(nombreInput.value.trim());
+            const cantidadOk = /^\d+$/.test(cantidadInput.value.trim()) && Number(cantidadInput.value.trim()) > 0;
+            return nominaOk && nombreOk && cantidadOk;
+        }
+
+        function validateVideoFields() {
+            const cantidad = Number(cantidadInput.value || 0);
+            if (!Number.isInteger(cantidad) || cantidad < 1) {
+                return false;
+            }
+
+            const titulos = videosContainer.querySelectorAll('.titulo');
+            const nombres = videosContainer.querySelectorAll('.nombre-video');
+            const extensiones = videosContainer.querySelectorAll('.extension');
+            const tamanos = videosContainer.querySelectorAll('.tamano');
+
+            if (
+                titulos.length !== cantidad ||
+                nombres.length !== cantidad ||
+                extensiones.length !== cantidad ||
+                tamanos.length !== cantidad
+            ) {
+                return false;
+            }
+
+            const titulosOk = [...titulos].every((input) => regexAlphaNumSpaces.test(input.value.trim()));
+            const nombresOk = [...nombres].every((input) => regexAlphaNumSpaces.test(input.value.trim()));
+            const extensionesOk = [...extensiones].every((input) => regexAlphaNum.test(input.value.trim().replace('.', '')));
+            const tamanosOk = [...tamanos].every((input) => {
+                const value = input.value.trim();
+                if (!/^\d+$/.test(value)) {
+                    return false;
+                }
+                const n = Number(value);
+                return !(n < 0 || n > 3);
+            });
+
+            return titulosOk && nombresOk && extensionesOk && tamanosOk;
+        }
+
+        function showMainErrors() {
+            const nomina = nominaInput.value.trim();
+            const nombre = nombreInput.value.trim();
+            const cantidad = cantidadInput.value.trim();
+
+            setError('error_nomina', nomina && !regexAlphaNum.test(nomina) ? msg.nomina : '');
+            setError('error_nombre', nombre && !regexAlpha.test(nombre) ? msg.nombre : '');
+            setError('error_cantidad', cantidad && !(/^\d+$/.test(cantidad) && Number(cantidad) > 0) ? msg.cantidad : '');
+        }
+
+        function showVideoErrors() {
+            videosContainer.querySelectorAll('.titulo').forEach((input) => {
+                const value = input.value.trim();
+                input.nextElementSibling.textContent = value && !regexAlphaNumSpaces.test(value) ? msg.titulo : '';
+            });
+
+            videosContainer.querySelectorAll('.nombre-video').forEach((input) => {
+                const value = input.value.trim();
+                input.nextElementSibling.textContent = value && !regexAlphaNumSpaces.test(value) ? msg.nombreVideo : '';
+            });
+
+            videosContainer.querySelectorAll('.extension').forEach((input) => {
+                const value = input.value.trim();
+                const normalized = value.replace('.', '');
+                input.nextElementSibling.textContent = value && !regexAlphaNum.test(normalized) ? msg.extension : '';
+            });
+
+            videosContainer.querySelectorAll('.tamano').forEach((input) => {
+                const value = input.value.trim();
+                if (!value) {
+                    input.nextElementSibling.textContent = '';
+                    return;
+                }
+                if (!/^\d+$/.test(value)) {
+                    input.nextElementSibling.textContent = msg.tamanoNum;
+                    return;
+                }
+                const n = Number(value);
+                input.nextElementSibling.textContent = (n < 0 || n > 3) ? msg.tamanoRango : '';
+            });
+        }
+
+        function updateSubmitState() {
+            const mainOk = validateMainFields();
+            const videosOk = validateVideoFields();
+            btnGuardar.disabled = !(mainOk && videosOk);
+        }
+
+        function buildVideoFields() {
+            videosContainer.innerHTML = '';
+            const cantidad = Number(cantidadInput.value || 0);
+            if (!Number.isInteger(cantidad) || cantidad < 1) {
+                setError('error_cantidad', msg.cantidad);
+                btnGuardar.disabled = true;
+                setGuardarVisible(false);
+                return;
+            }
+            setError('error_cantidad', '');
+
+            for (let i = 1; i <= cantidad; i += 1) {
+                const block = document.createElement('article');
+                block.className = 'video-item';
+                block.innerHTML = `
+                    <h3>Video ${i}</h3>
+                    <label class="field-wrap">Titulo del video
+                        <input name="titulo_${i}" class="titulo form-control stage-input" required>
+                        <small class="field-error"></small>
+                    </label>
+                    <label class="field-wrap">Nombre del video
+                        <input name="nombre_video_${i}" class="nombre-video form-control stage-input" required>
+                        <small class="field-error"></small>
+                    </label>
+                    <label class="field-wrap">Extension del video
+                        <input name="extension_${i}" class="extension form-control stage-input" maxlength="5" required>
+                        <small class="field-error"></small>
+                    </label>
+                    <label class="field-wrap">Tamano del video (MB)
+                        <input name="tamano_${i}" class="tamano form-control stage-input" type="number" min="0" max="3" required>
+                        <small class="field-error"></small>
+                    </label>
+                `;
+                videosContainer.appendChild(block);
+            }
+            attachVideoValidation();
+            setGuardarVisible(true);
+            updateSubmitState();
+        }
+
+        function attachVideoValidation() {
+            videosContainer.querySelectorAll('.titulo').forEach((input) => {
+                input.addEventListener('blur', () => {
+                    const value = input.value.trim();
+                    input.nextElementSibling.textContent = value && !regexAlphaNumSpaces.test(value) ? msg.titulo : '';
+                    updateSubmitState();
+                });
+                input.addEventListener('input', () => {
+                    const value = input.value.trim();
+                    if (!value || regexAlphaNumSpaces.test(value)) {
+                        input.nextElementSibling.textContent = '';
+                    }
+                    updateSubmitState();
+                });
+            });
+            videosContainer.querySelectorAll('.nombre-video').forEach((input) => {
+                input.addEventListener('blur', () => {
+                    const value = input.value.trim();
+                    input.nextElementSibling.textContent = value && !regexAlphaNumSpaces.test(value) ? msg.nombreVideo : '';
+                    updateSubmitState();
+                });
+                input.addEventListener('input', () => {
+                    const value = input.value.trim();
+                    if (!value || regexAlphaNumSpaces.test(value)) {
+                        input.nextElementSibling.textContent = '';
+                    }
+                    updateSubmitState();
+                });
+            });
+            videosContainer.querySelectorAll('.extension').forEach((input) => {
+                input.addEventListener('blur', () => {
+                    const value = input.value.trim().replace('.', '');
+                    input.nextElementSibling.textContent = value && !regexAlphaNum.test(value) ? msg.extension : '';
+                    updateSubmitState();
+                });
+                input.addEventListener('input', () => {
+                    const value = input.value.trim().replace('.', '');
+                    if (!value || regexAlphaNum.test(value)) {
+                        input.nextElementSibling.textContent = '';
+                    }
+                    updateSubmitState();
+                });
+            });
+            videosContainer.querySelectorAll('.tamano').forEach((input) => {
+                input.addEventListener('blur', () => {
+                    const value = input.value.trim();
+                    if (!value) {
+                        input.nextElementSibling.textContent = '';
+                        updateSubmitState();
+                        return;
+                    }
+                    if (!/^\d+$/.test(value)) {
+                        input.nextElementSibling.textContent = msg.tamanoNum;
+                        updateSubmitState();
+                        return;
+                    }
+                    const n = Number(value);
+                    input.nextElementSibling.textContent = (n < 0 || n > 3) ? msg.tamanoRango : '';
+                    updateSubmitState();
+                });
+                input.addEventListener('input', () => {
+                    const value = input.value.trim();
+                    if (!value) {
+                        input.nextElementSibling.textContent = '';
+                    } else if (/^\d+$/.test(value)) {
+                        const n = Number(value);
+                        input.nextElementSibling.textContent = (n < 0 || n > 3) ? msg.tamanoRango : '';
+                    }
+                    updateSubmitState();
+                });
+            });
+        }
+
+        nominaInput.addEventListener('blur', () => {
+            const value = nominaInput.value.trim();
+            setError('error_nomina', value && !regexAlphaNum.test(value) ? msg.nomina : '');
+            updateSubmitState();
+        });
+        nominaInput.addEventListener('input', () => {
+            const value = nominaInput.value.trim();
+            if (!value || regexAlphaNum.test(value)) {
+                setError('error_nomina', '');
+            }
+            updateSubmitState();
+        });
+        nombreInput.addEventListener('blur', () => {
+            const value = nombreInput.value.trim();
+            setError('error_nombre', value && !regexAlpha.test(value) ? msg.nombre : '');
+            updateSubmitState();
+        });
+        nombreInput.addEventListener('input', () => {
+            const value = nombreInput.value.trim();
+            if (!value || regexAlpha.test(value)) {
+                setError('error_nombre', '');
+            }
+            updateSubmitState();
+        });
+        cantidadInput.addEventListener('blur', () => {
+            const value = cantidadInput.value.trim();
+            const ok = /^\d+$/.test(cantidadInput.value.trim()) && Number(cantidadInput.value.trim()) > 0;
+            setError('error_cantidad', value && !ok ? msg.cantidad : '');
+            updateSubmitState();
+        });
+        cantidadInput.addEventListener('input', () => {
+            const value = cantidadInput.value.trim();
+            const ok = /^\d+$/.test(value) && Number(value) > 0;
+            if (!value || ok) {
+                setError('error_cantidad', '');
+            }
+            setGuardarVisible(false);
+            videosContainer.innerHTML = '';
+            updateSubmitState();
+        });
+
+        btnGenerar.addEventListener('click', buildVideoFields);
+
+        form.addEventListener('submit', (event) => {
+            const isConsultar = event.submitter && event.submitter.id === 'btn-consultar';
+            if (isConsultar) {
+                return;
+            }
+
+            updateSubmitState();
+            if (btnGuardar.disabled) {
+                showMainErrors();
+                showVideoErrors();
+                event.preventDefault();
+                return;
+            }
+            const cantidad = cantidadInput.value.trim();
+            const confirmMsg = `Bienvenido ${nombreInput.value.trim()}, tu numero de nomina es ${nominaInput.value.trim()} y estas intentando subir ${cantidad} videos. Es correcta la informacion?`;
+            const ok = window.confirm(confirmMsg);
+            if (!ok) {
+                event.preventDefault();
+                return;
+            }
+            if (!window.confirm('Deseas continuar y guardar la informacion en el sistema?')) {
+                event.preventDefault();
+            }
+        });
+
+        updateSubmitState();
+        setGuardarVisible(false);
+    </script>
+</body>
+</html>
